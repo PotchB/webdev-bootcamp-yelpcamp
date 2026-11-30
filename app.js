@@ -38,6 +38,7 @@ app.get('/campgrounds/new', (req, res) => {
 })
 
 app.post('/campgrounds', catchAsync(async (req, res, next) => {
+    // if(!req.body.campground) throw new ExpressError('Invalid Campground Data', 400)
     const campground = new Campground(req.body.campground);
     await campground.save();
     res.redirect(`/campgrounds/${campground._id}`)
@@ -66,11 +67,18 @@ app.delete('/campgrounds/:id', catchAsync(async (req, res) => {
     res.redirect('/campgrounds')
 }))
 
+// For routes that doesn't exist
+app.all('/{*path}', (req, res, next) => {
+    return next(new ExpressError('Page Not Found', 404))
+})
+
 app.use((err, req, res, next) => {
     if (err.name === 'CastError' || err.name === 'ValidationError') {
         err = new ExpressError(err.message, 400);
     }
-    res.status(err.statusCode).render('error', { err });
+    const { statusCode = 500 } = err;
+    if (!err.message) err.message = 'Something went wrong';
+    res.status(statusCode).render('error', { err });
 })
 
 app.listen(3000, () => {
