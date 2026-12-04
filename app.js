@@ -25,20 +25,7 @@ app.set('views', path.join(__dirname, 'views'))
 app.use(express.urlencoded({ extended: true }))
 app.use(methodOverride('_method'))
 
-app.get('/', (req, res) => {
-    res.render('home')
-})
-
-app.get('/campgrounds', catchAsync(async (req, res) => {
-    const campgrounds = await Campground.find({});
-    res.render('campgrounds/index', { campgrounds })
-}))
-
-app.get('/campgrounds/new', (req, res) => {
-    res.render('campgrounds/new')
-})
-
-app.post('/campgrounds', catchAsync(async (req, res, next) => {
+const validateCampground = (req, res, next) => {
     // Define JOI schema
     // This is not our Mongoose schema. This schema is going to validate our data before we even attempt to save it with Mongoose, before we involve Mongoose at all. 
     const campgroundSchema = Joi.object({
@@ -54,8 +41,25 @@ app.post('/campgrounds', catchAsync(async (req, res, next) => {
     if (error) {
         const msg = error.details.map(el => el.message).join(', ')
         throw new ExpressError(msg, 400)
+    } else {
+        next();
     }
-    
+}
+
+app.get('/', (req, res) => {
+    res.render('home')
+})
+
+app.get('/campgrounds', catchAsync(async (req, res) => {
+    const campgrounds = await Campground.find({});
+    res.render('campgrounds/index', { campgrounds })
+}))
+
+app.get('/campgrounds/new', (req, res) => {
+    res.render('campgrounds/new')
+})
+
+app.post('/campgrounds', validateCampground, catchAsync(async (req, res, next) => {
     const campground = new Campground(req.body.campground);
     await campground.save();
     res.redirect(`/campgrounds/${campground._id}`)
@@ -74,7 +78,7 @@ app.get('/campgrounds/:id/edit', catchAsync(async (req, res) => {
     res.render('campgrounds/edit', { campground })
 }))
 
-app.put('/campgrounds/:id', catchAsync(async (req, res) => {
+app.put('/campgrounds/:id', validateCampground, catchAsync(async (req, res) => {
     const updatedCampground = await Campground.findByIdAndUpdate(req.params.id, req.body.campground, { returnDocument: 'after', runValidators: true });
     res.redirect(`/campgrounds/${updatedCampground._id}`)
 }))
